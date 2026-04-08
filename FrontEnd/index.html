@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>People CRUD</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: sans-serif; background: #f5f5f5; color: #222; padding: 2rem; }
+        h1 { font-size: 1.5rem; font-weight: 500; margin-bottom: 1.5rem; }
+        .card { background: #fff; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; border: 1px solid #e0e0e0; }
+        .card h2 { font-size: 1rem; font-weight: 500; margin-bottom: 1rem; color: #444; }
+        .form-row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: flex-end; }
+        input[type="text"] { flex: 1; min-width: 140px; padding: .5rem .75rem; border: 1px solid #ccc; border-radius: 8px; font-size: .95rem; }
+        input[type="text"]:focus { outline: none; border-color: #5a50d0; }
+        button { padding: .5rem 1.1rem; border: none; border-radius: 8px; font-size: .9rem; cursor: pointer; transition: opacity .15s; }
+        button:hover { opacity: .85; }
+        .btn-primary { background: #5a50d0; color: #fff; }
+        .btn-edit    { background: #e8a020; color: #fff; }
+        .btn-delete  { background: #d84040; color: #fff; }
+        .btn-save    { background: #2a9d5c; color: #fff; }
+        .btn-cancel  { background: #aaa; color: #fff; }
+        table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+        th { text-align: left; padding: .5rem .75rem; border-bottom: 2px solid #e0e0e0; color: #666; font-weight: 500; }
+        td { padding: .5rem .75rem; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        .tag-id { background: #ede9fe; color: #5a50d0; border-radius: 6px; padding: .1rem .4rem; font-size: .8rem; }
+        .actions { display: flex; gap: .4rem; }
+        .msg { padding: .5rem 1rem; border-radius: 8px; font-size: .85rem; display: none; margin-top: .5rem; }
+        .msg.ok  { background: #d1fae5; color: #065f46; display: block; }
+        .msg.err { background: #fee2e2; color: #991b1b; display: block; }
+        #edit-row td { background: #fafaf0; }
+        #edit-row input { width: 100%; padding: .3rem .5rem; border: 1px solid #e8a020; border-radius: 6px; }
+        .empty { text-align: center; color: #aaa; padding: 1.5rem 0; }
+    </style>
+</head>
+<body>
+<h1>People — CRUD</h1>
+
+<!-- Formulario de creación -->
+<div class="card">
+    <h2>Agregar persona</h2>
+    <div class="form-row">
+        <input type="text" id="fn" placeholder="Nombre">
+        <input type="text" id="ln" placeholder="Apellido">
+        <button class="btn-primary" onclick="createPerson()">Agregar</button>
+    </div>
+    <div id="msg-create" class="msg"></div>
+</div>
+
+<!-- Tabla de personas -->
+<div class="card">
+    <h2>Lista de personas</h2>
+    <table>
+        <thead>
+        <tr><th>ID</th><th>Nombre</th><th>Apellido</th><th>Acciones</th></tr>
+        </thead>
+        <tbody id="tbody">
+        <tr><td colspan="4" class="empty">Cargando...</td></tr>
+        </tbody>
+    </table>
+    <div id="msg-table" class="msg"></div>
+</div>
+
+<script>
+    const BASE = 'http://localhost:8080/people';
+
+    async function loadAll() {
+      try {
+        const r = await fetch(BASE);
+        if (!r.ok) throw new Error('Error ' + r.status);
+        const people = await r.json();
+        renderTable(people);
+      } catch(e) {
+        setMsg('msg-table', 'No se pudo conectar al backend. ¿Está corriendo en :8080?', false);
+        document.getElementById('tbody').innerHTML = '<tr><td colspan="4" class="empty">Sin conexión</td></tr>';
+      }
+    }
+
+    function renderTable(people) {
+      const tb = document.getElementById('tbody');
+      if (!people.length) {
+        tb.innerHTML = '<tr><td colspan="4" class="empty">Sin registros</td></tr>';
+        return;
+      }
+      tb.innerHTML = people.map(p => `
+        <tr id="row-${p.id}">
+          <td><span class="tag-id">${p.id}</span></td>
+          <td>${esc(p.firstName)}</td>
+          <td>${esc(p.lastName)}</td>
+          <td class="actions">
+            <button class="btn-edit" onclick="startEdit(${p.id},'${esc(p.firstName)}','${esc(p.lastName)}')">Editar</button>
+            <button class="btn-delete" onclick="deletePerson(${p.id})">Eliminar</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function createPerson() {
+      const fn = document.getElementById('fn').value.trim();
+      const ln = document.getElementById('ln').value.trim();
+      if (!fn || !ln) { setMsg('msg-create', 'Completa nombre y apellido', false); return; }
+      try {
+        const r = await fetch(BASE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ firstName: fn, lastName: ln })
+        });
+        if (!r.ok) throw new Error();
+        document.getElementById('fn').value = '';
+        document.getElementById('ln').value = '';
+        setMsg('msg-create', 'Persona agregada correctamente', true);
+        loadAll();
+      } catch { setMsg('msg-create', 'Error al agregar', false); }
+    }
+
+    function startEdit(id, fn, ln) {
+      // Elimina edición anterior si existe
+      const prev = document.getElementById('edit-row');
+      if (prev) prev.remove();
+
+      const refRow = document.getElementById('row-' + id);
+      const editRow = document.createElement('tr');
+      editRow.id = 'edit-row';
+      editRow.innerHTML = `
+        <td><span class="tag-id">${id}</span></td>
+        <td><input id="e-fn" type="text" value="${fn}"></td>
+        <td><input id="e-ln" type="text" value="${ln}"></td>
+        <td class="actions">
+          <button class="btn-save" onclick="saveEdit(${id})">Guardar</button>
+          <button class="btn-cancel" onclick="cancelEdit()">Cancelar</button>
+        </td>
+      `;
+      refRow.insertAdjacentElement('afterend', editRow);
+      refRow.style.opacity = '0.35';
+    }
+
+    async function saveEdit(id) {
+      const fn = document.getElementById('e-fn').value.trim();
+      const ln = document.getElementById('e-ln').value.trim();
+      if (!fn || !ln) { setMsg('msg-table', 'Completa los campos', false); return; }
+      try {
+        const r = await fetch(`${BASE}/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ firstName: fn, lastName: ln })
+        });
+        if (!r.ok) throw new Error();
+        setMsg('msg-table', 'Actualizado correctamente', true);
+        loadAll();
+      } catch { setMsg('msg-table', 'Error al actualizar', false); }
+    }
+
+    function cancelEdit() {
+      const edit = document.getElementById('edit-row');
+      if (edit) edit.remove();
+      document.querySelectorAll('#tbody tr').forEach(r => r.style.opacity = '');
+    }
+
+    async function deletePerson(id) {
+      if (!confirm(`¿Eliminar persona #${id}?`)) return;
+      try {
+        const r = await fetch(`${BASE}/${id}`, { method: 'DELETE' });
+        if (!r.ok) throw new Error();
+        setMsg('msg-table', `Persona #${id} eliminada`, true);
+        loadAll();
+      } catch { setMsg('msg-table', 'Error al eliminar', false); }
+    }
+
+    function setMsg(id, text, ok) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = 'msg ' + (ok ? 'ok' : 'err');
+      setTimeout(() => el.className = 'msg', 3500);
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    loadAll();
+</script>
+</body>
+</html>

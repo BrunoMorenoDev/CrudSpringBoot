@@ -6,25 +6,23 @@ import java.util.Map;
 public class Cache {
 
     private static Cache localCache;
-    private static Map<String, String> keyMap;
+    private static Map<String, String> keyMap = new HashMap<>(); // ← cambio aquí
 
     private Cache() {
-        keyMap=new HashMap<>();
     }
 
-    public static Cache getCache(){
-        if(localCache==null){
-            localCache=new Cache();
+    public static Cache getCache() {
+        if (localCache == null) {
+            localCache = new Cache();
         }
         return localCache;
     }
 
-    public static void setCache(String key, String val){
+    public static void setCache(String key, String val) {
         keyMap.put(key, val);
     }
 
-    public static String getCacheValue(String key){
+    public static String getCacheValue(String key) {
         return keyMap.get(key);
     }
-
 }

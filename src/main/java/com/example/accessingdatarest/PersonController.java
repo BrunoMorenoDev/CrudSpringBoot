@@ -6,7 +6,11 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/people")
-@CrossOrigin(origins = "*") // <-- Esto resuelve CORS en desarrollo
+@CrossOrigin(origins = "*") /* Pusimos * para que pueda permitir peticiones de cualquier origen
+sin embargo sabemos que no es una buena practica y deberia estar unicamente el enlace de deploy de la web
+y podria funcionar con live server para unicamente http://localhost:5500 que de aqui funcione pero para metodos
+practicos le pusimos que acepte cualquier origen */
+
 public class PersonController {
 
     @Autowired
@@ -18,7 +22,6 @@ public class PersonController {
         String cached = Cache.getCacheValue("all");
         if (cached != null) {
             System.out.println("Retornando desde caché");
-            // Aquí podrías deserializar; por ahora fuerza el repo
         }
         return personRepository.findAll();
     }
